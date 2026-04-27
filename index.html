@@ -1,0 +1,1270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>World Models — Interactive Taxonomy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --bg: #0e1117;
+    --panel: #161b22;
+    --panel-2: #1c2330;
+    --line: #2a3140;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --accent-2: #f0883e;
+    --leaf: #7ee787;
+    --tag: #1f6feb;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; height:100%; background:var(--bg); color:var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  header {
+    padding: 14px 22px; border-bottom: 1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    background: linear-gradient(180deg, #11161d, #0e1117);
+  }
+  header h1 { margin:0; font-size:16px; font-weight:600; letter-spacing:0.2px; }
+  header .sub { color:var(--muted); font-size:12px; }
+  #search {
+    background: #0d1117; color: var(--text); border: 1px solid var(--line);
+    padding: 6px 10px; border-radius: 6px; min-width: 260px; font-size: 13px; outline:none;
+  }
+  #search:focus { border-color: var(--accent); }
+  main { display:grid; grid-template-columns: minmax(360px, 38%) 1fr; height: calc(100vh - 53px); }
+  #tree {
+    overflow:auto; padding: 14px 12px 40px 12px; border-right: 1px solid var(--line);
+    background: var(--panel);
+  }
+  #detail { overflow:auto; padding: 22px 28px; background: var(--bg); }
+  .node { margin: 2px 0; }
+  .row {
+    display:flex; align-items:center; gap:6px; padding: 4px 6px; border-radius: 6px;
+    cursor: pointer; user-select:none; line-height:1.35;
+  }
+  .row:hover { background: var(--panel-2); }
+  .row.active { background: #233040; outline: 1px solid var(--accent); }
+  .caret { width: 14px; display:inline-block; color: var(--muted); font-size:10px; }
+  .label { font-size: 13px; }
+  .branch > .row > .label { color: var(--accent); font-weight:600; }
+  .group > .row > .label { color: var(--accent-2); font-weight:500; }
+  .leaf > .row > .label { color: var(--leaf); }
+  .children { margin-left: 14px; border-left: 1px dashed var(--line); padding-left: 8px; }
+  .hidden { display:none; }
+  .pill {
+    display:inline-block; font-size:10px; padding: 1px 7px; border-radius:10px;
+    background:#1f6feb22; color:#79b8ff; margin-left:6px; border:1px solid #1f6feb44;
+  }
+  .pill.year { background:#7ee78722; color:#7ee787; border-color:#7ee78744; }
+  /* Detail */
+  #detail h2 { margin:0 0 4px 0; font-size: 22px; }
+  #detail .meta { color: var(--muted); font-size:12px; margin-bottom:14px; }
+  #detail .tags span {
+    display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px;
+    background:#30363d; color:#c9d1d9; margin-right:6px; margin-bottom:6px;
+  }
+  #detail p { line-height:1.55; font-size:14px; color: #d0d7de; }
+  #detail a { color: var(--accent); text-decoration: none; }
+  #detail a:hover { text-decoration: underline; }
+  #detail .section { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+  #detail .kv { display:grid; grid-template-columns: 130px 1fr; gap:6px 12px; font-size:13px; }
+  #detail .kv div:nth-child(odd) { color: var(--muted); }
+  .empty { color: var(--muted); font-size: 13px; }
+  .legend { margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .legend span { display:inline-block; margin-right:10px; }
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:4px; vertical-align:middle; }
+  kbd { background:#21262d; border:1px solid #30363d; border-radius:4px; padding:1px 5px; font-size:11px; }
+  footer { color: var(--muted); font-size:11px; margin-top:24px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>World Models — Interactive Taxonomy</h1>
+    <div class="sub">Click any leaf to view paper details. Click branches to expand/collapse. <kbd>/</kbd> to focus search.</div>
+  </div>
+  <input id="search" placeholder="Filter papers, authors, venues..." />
+</header>
+<main>
+  <aside id="tree"></aside>
+  <section id="detail">
+    <div class="empty">Select a paper from the tree to see its description, year, venue, action space, and links.</div>
+    <div class="legend">
+      <span><span class="dot" style="background:#58a6ff"></span>Branch</span>
+      <span><span class="dot" style="background:#f0883e"></span>Subgroup</span>
+      <span><span class="dot" style="background:#7ee787"></span>Paper</span>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ============================================================
+   Data: World Model taxonomy.
+   Each leaf carries: title, year, venue, authors, summary,
+   tags (incl. action space), and links (paper / project / code).
+   ============================================================ */
+const TREE = {
+  name: "World Models",
+  children: [
+    /* ---------------- 1. Game world models ---------------- */
+    {
+      name: "Game World Models (keyboard / mouse / controller)",
+      children: [
+        {
+          name: "Single-game neural engines",
+          children: [
+            { name: "GameNGen (DOOM)", paper: {
+              title: "GameNGen: Diffusion Models Are Real-Time Game Engines",
+              year: 2024, venue: "ICLR 2025",
+              authors: "Valevski, Leviathan, Arar, Fruchter (Google)",
+              tags: ["Diffusion","DOOM","Per-frame keys+mouse","20 fps"],
+              summary: "First fully-neural game engine: simulates DOOM at >20 fps on a single TPU. Two-stage training — an RL agent plays the game to collect (frame, action) trajectories, then a diffusion model learns to predict the next frame conditioned on past frames + per-frame keyboard/mouse actions.",
+              links: { paper:"https://arxiv.org/abs/2408.14837", project:"https://gamengen.github.io/" }
+            }},
+            { name: "DIAMOND (Atari + CS:GO)", paper: {
+              title: "DIAMOND: Diffusion for World Modeling — Visual Details Matter in Atari",
+              year: 2024, venue: "NeurIPS 2024",
+              authors: "Alonso, Jelley, Micheli, Kanervisto, Storkey, Pearce, Fleuret",
+              tags: ["Diffusion WM","RL","Counter-Strike: GO","Per-step keys+mouse"],
+              summary: "Diffusion-based world model trained jointly with RL. SOTA on Atari 100k by preserving visual detail; also produces playable Counter-Strike: GO simulations conditioned on keyboard+mouse actions.",
+              links: { paper:"https://proceedings.neurips.cc/paper_files/paper/2024/file/6bdde0373d53d4a501249547084bed43-Paper-Conference.pdf" }
+            }},
+            { name: "GameGAN / PlayGen (Pac-Man)", paper: {
+              title: "GameGAN: Learning to Simulate Dynamic Environments with GANs",
+              year: 2020, venue: "CVPR 2020",
+              authors: "Kim, Philion, Torralba, Fidler (NVIDIA)",
+              tags: ["GAN","Pac-Man / VizDoom","Per-frame keys"],
+              summary: "Early precedent: GAN that learns to mimic an entire game from screen+action recordings. Fully neural Pac-Man playable from keystrokes — predates the modern diffusion-based revival.",
+              links: { paper:"https://arxiv.org/abs/2005.12126" }
+            }},
+            { name: "Muse / WHAM (Microsoft × Ninja Theory)", paper: {
+              title: "World and Human Action Models towards Gameplay Ideation (Muse / WHAM-1.6B)",
+              year: 2025, venue: "Nature / Microsoft Research (Feb 2025)",
+              authors: "Microsoft Research × Ninja Theory",
+              tags: ["Autoregressive","Bleeding Edge","Controller actions","Open weights"],
+              summary: "First World+Human Action Model: trained on >1B images and controller actions (~7 years of human gameplay) from Bleeding Edge. Generates coherent gameplay continuations from a screenshot+controller prompt; weights open-sourced via Azure AI Foundry.",
+              links: { paper:"https://www.microsoft.com/en-us/research/publication/world-and-human-action-models-towards-gameplay-ideation/", project:"https://huggingface.co/microsoft/wham" }
+            }},
+            { name: "WHAMM (Microsoft)", paper: {
+              title: "WHAMM: Real-time World Modelling of Interactive Environments",
+              year: 2025, venue: "Microsoft Research",
+              authors: "Microsoft Research",
+              tags: ["Real-time","Interactive","Successor to WHAM"],
+              summary: "Real-time successor to WHAM; pushes interactive world modeling toward live latency budgets while keeping controller-action conditioning.",
+              links: { project:"https://www.microsoft.com/en-us/research/articles/whamm-real-time-world-modelling-of-interactive-environments/" }
+            }},
+          ]
+        },
+        {
+          name: "Open-world / Minecraft-style (keyboard + mouse)",
+          children: [
+            { name: "Oasis (Decart × Etched)", paper: {
+              title: "Oasis: A Universe in a Transformer",
+              year: 2024, venue: "Tech report",
+              authors: "Decart AI & Etched",
+              tags: ["Diffusion-Transformer","Minecraft-like","WASD+mouse","20 fps real-time"],
+              summary: "Real-time interactive Minecraft-like world model. Diffusion-transformer generates 360×360 frames at 20 fps conditioned on per-frame keyboard (WASD/space/...) and mouse-look deltas. Open weights of a 500M variant released as Open-Oasis.",
+              links: { project:"https://oasis.decart.ai/", code:"https://github.com/etched-ai/open-oasis" }
+            }},
+            { name: "MineWorld (Microsoft)", paper: {
+              title: "MineWorld: A Real-Time and Open-Source Interactive World Model on Minecraft",
+              year: 2025, venue: "arXiv",
+              authors: "Microsoft Research",
+              tags: ["Autoregressive","Minecraft","Tokenized keys+mouse"],
+              summary: "Visual-action autoregressive Transformer trained on paired (scene, action) Minecraft data. Introduces parallel decoding that exploits redundancy between adjacent image tokens, making real-time interactive simulation practical with open weights.",
+              links: { paper:"https://arxiv.org/abs/2504.08388" }
+            }},
+            { name: "GameFactory", paper: {
+              title: "GameFactory: Creating New Games with Generative Interactive Videos",
+              year: 2025, venue: "arXiv",
+              authors: "Yu, Qin et al.",
+              tags: ["Minecraft action-annotated dataset","Scene-generalizable","Keyboard+mouse"],
+              summary: "Action-controlled, scene-generalizable game video generation. Releases an action-annotated Minecraft dataset and a framework that decouples 'what to render' (scene prior) from 'how to control' (action module).",
+              links: { paper:"https://arxiv.org/abs/2501.08325" }
+            }},
+            { name: "Matrix-Game / Matrix-Game 2 (Skywork)", paper: {
+              title: "Matrix-Game: Interactive World Foundation Model",
+              year: 2025, venue: "arXiv",
+              authors: "Skywork AI",
+              tags: ["~17B params","Diffusion I2V","Keyboard + mouse-cam"],
+              summary: "Image-to-world diffusion with ~17B parameters; supports interactive video generation conditioned on keyboard commands and mouse-driven camera movements. Matrix-Game 2 extends to longer horizons and broader scene types.",
+              links: { paper:"https://arxiv.org/abs/2506.18701" }
+            }},
+            { name: "Micro-World (AMD)", paper: {
+              title: "Micro-World: First AMD Open-Source World Models for Interactive Video Generation",
+              year: 2025, venue: "AMD ROCm Blogs",
+              authors: "AMD",
+              tags: ["Lightweight","Minecraft","WASD+Ctrl+Shift+Space+mouse"],
+              summary: "Compact open-source Minecraft world model designed for practical training and deployment on AMD hardware. Action space is full PC-game keyboard+mouse.",
+              links: { project:"https://rocm.blogs.amd.com/artificial-intelligence/micro-world/README.html" }
+            }},
+            { name: "Hunyuan-GameCraft (Tencent)", paper: {
+              title: "Hunyuan-GameCraft: High-dynamic Interactive Game Video Generation with Hybrid History Condition",
+              year: 2025, venue: "arXiv",
+              authors: "Tencent Hunyuan",
+              tags: ["T2V backbone","Unified key+mouse → camera","Interpolation"],
+              summary: "Built on a text-to-video foundation model. Unifies WASD/arrows/space/mouse into a shared camera-action representation that admits smooth interpolation between movement operations.",
+              links: { paper:"https://arxiv.org/abs/2506.17201" }
+            }},
+            { name: "HY-World 1.5 (Tencent)", paper: {
+              title: "Hunyuan HY-World 1.5: A Systematic Framework for Interactive World Generation",
+              year: 2025, venue: "Tech report",
+              authors: "Tencent Hunyuan",
+              tags: ["Interactive","Per-step controls","Long-horizon"],
+              summary: "Successor to Hunyuan-GameCraft. Systematic framework for interactive world generation with keyboard/mouse conditioning, longer horizons, and richer scene priors.",
+              links: { paper:"https://3d-models.hunyuan.tencent.com/world/world1_5/HYWorld_1.5_Tech_Report.pdf" }
+            }},
+            { name: "The Matrix (1999.io)", paper: {
+              title: "The Matrix: Infinite-Horizon World Generation with Real-Time Moving Control",
+              year: 2024, venue: "Tech report",
+              authors: "TheMatrix1999 team",
+              tags: ["Infinite horizon","Real-time","Driving + AAA scenes","Keyboard"],
+              summary: "Infinite-horizon interactive world generation with real-time keyboard/mouse moving control. Demonstrates streaming-style world rollouts in driving and AAA-styled scenes.",
+              links: { paper:"https://thematrix1999.github.io/article/the_matrix.pdf" }
+            }},
+            { name: "RELIC", paper: {
+              title: "RELIC: Interactive Video World Model with Long-Horizon Memory",
+              year: 2025, venue: "arXiv (Dec 2025)",
+              authors: "RELIC team",
+              tags: ["Long-horizon memory","Precise keyboard","Streaming"],
+              summary: "Interactive video world model focused on three pillars: precise per-step keyboard control, long-duration streaming, and long-horizon spatial memory so revisits stay consistent.",
+              links: { paper:"https://arxiv.org/abs/2512.04040" }
+            }},
+            { name: "Genie 1", paper: {
+              title: "Genie: Generative Interactive Environments",
+              year: 2024, venue: "ICML 2024",
+              authors: "Bruce, Dennis, Edwards et al. (DeepMind)",
+              tags: ["Latent actions","Unsupervised from video","2D platformer"],
+              summary: "First foundation world model trained unsupervised on internet videos. Composed of a video tokenizer, a latent action model (LAM), and an autoregressive dynamics model — users 'act' via inferred latent actions.",
+              links: { paper:"https://arxiv.org/abs/2402.15391" }
+            }},
+            { name: "Genie 2 / Genie 3 (DeepMind)", paper: {
+              title: "Genie 2/3: Large-scale Foundation World Models",
+              year: 2024, venue: "DeepMind blog",
+              authors: "Google DeepMind",
+              tags: ["Foundation WM","3D playable","Per-step latent action"],
+              summary: "Generates playable 3D environments from a single image or text prompt. Supports per-step user controls (latent action space encodes keyboard-equivalent inputs); Genie 3 extends to longer rollouts and richer physics.",
+              links: { project:"https://deepmind.google/blog/genie-2-a-large-scale-foundation-world-model/" }
+            }},
+            { name: "GameGen-X", paper: {
+              title: "GameGen-X: Interactive Open-world Game Video Generation",
+              year: 2024, venue: "arXiv",
+              authors: "GameGen-X team",
+              tags: ["Open-world","Controllable signals","Cinematic"],
+              summary: "Open-world game video generator with controllable per-step key/mouse signals, multi-modal prompts, and cinematic camera control.",
+              links: { paper:"https://arxiv.org/abs/2411.00769" }
+            }},
+            { name: "Genie 3 (DeepMind)", paper: {
+              title: "Genie 3: A New Frontier for World Models",
+              year: 2025, venue: "DeepMind blog (Aug 2025) / Project Genie",
+              authors: "Google DeepMind",
+              tags: ["720p / 24 fps","~1-min memory","Promptable world events"],
+              summary: "Single-prompt 3D environments at 720p/24fps, multi-minute interactive rollouts. Adds 'promptable world events' (mid-rollout text edits to weather, agents, objects) and ~1-minute persistence of off-screen objects. Used to host SIMA agent rollouts.",
+              links: { project:"https://deepmind.google/models/genie/", blog:"https://blog.google/innovation-and-ai/models-and-research/google-deepmind/project-genie/" }
+            }},
+            { name: "Yume", paper: {
+              title: "Yume: An Interactive World Generation Model",
+              year: 2025, venue: "arXiv (Jul 2025)",
+              authors: "Yume team",
+              tags: ["Image/text/video prompts","Peripheral & neural-signal control"],
+              summary: "Builds dynamic, interactive worlds from image/text/video prompts and lets users explore via peripherals or even neural signals — frames world generation as a long-term exploratory experience.",
+              links: { paper:"https://arxiv.org/abs/2507.17744" }
+            }},
+            { name: "WorldDreamer", paper: {
+              title: "WorldDreamer: Towards General World Models for Video Generation via Predicting Masked Tokens",
+              year: 2024, venue: "arXiv (Jan 2024)",
+              authors: "WorldDreamer team",
+              tags: ["Masked-token prediction","Unsupervised","General-purpose"],
+              summary: "Frames world modeling as unsupervised visual sequence modeling: visual inputs → discrete tokens → predict masked ones; one of the early generalist tokens-based WM proposals.",
+              links: { project:"https://world-dreamer.github.io/", paper:"https://arxiv.org/abs/2401.09985" }
+            }},
+            { name: "Pandora", paper: {
+              title: "Pandora: Towards General World Model with Natural Language Actions and Video States",
+              year: 2024, venue: "arXiv",
+              authors: "Pandora team",
+              tags: ["Language as action","Hybrid model","General WM"],
+              summary: "General world model where actions are natural-language phrases and states are videos — bridges language-grounded planning with video rollouts.",
+              links: { paper:"https://arxiv.org/abs/2406.09455" }
+            }},
+            { name: "Mirage / MirageLSD (Decart)", paper: {
+              title: "MirageLSD: The First Live-Stream Diffusion AI Video Model",
+              year: 2025, venue: "Decart AI (Jul 2025)",
+              authors: "Decart AI",
+              tags: ["<40ms latency","Infinite real-time","Live video transform"],
+              summary: "First system to do infinite, real-time video generation/transformation with <40ms response — e.g. 'Lego-ify' a live Call of Duty stream, or restyle a Zoom call frame-by-frame.",
+              links: { project:"https://decart.ai/publications/mirage" }
+            }},
+            { name: "Lucy 2 (Decart)", paper: {
+              title: "Lucy 2.0: Real-Time World Transformation Model",
+              year: 2025, venue: "Decart AI",
+              authors: "Decart AI",
+              tags: ["Real-time","World transformation","Streaming-platform deploy"],
+              summary: "Live high-fidelity video editor framed as a world model: simulates physical interactions and spatial properties on top of streamed video. Deployed on TikTok/YouTube/Kick Live.",
+              links: { project:"https://decart.ai/" }
+            }},
+          ]
+        },
+        {
+          name: "Streaming / Long-Horizon Interactive WMs",
+          children: [
+            { name: "Vid2World", paper: {
+              title: "Vid2World: Crafting Video Diffusion Models to Interactive World Models",
+              year: 2025, venue: "arXiv (May 2025)",
+              authors: "Vid2World team",
+              tags: ["Diffusion → AR causalization","Causal action guidance","Robot+game+nav"],
+              summary: "Recipe to turn off-the-shelf video diffusion models into interactive WMs: causalizes the architecture/objective for autoregressive generation, adds a causal action-guidance mechanism. Demonstrated on robot manipulation, 3D games, and open-world navigation.",
+              links: { paper:"https://arxiv.org/abs/2505.14357" }
+            }},
+            { name: "VRAG / Learning WMs for Interactive Video Gen", paper: {
+              title: "Learning World Models for Interactive Video Generation",
+              year: 2025, venue: "NeurIPS 2025",
+              authors: "VRAG authors",
+              tags: ["Video retrieval-augmented","Global state cond.","Reduces compounding error"],
+              summary: "Identifies compounding error + insufficient memory as key blockers for long-horizon WMs. Proposes Video Retrieval-Augmented Generation with explicit global-state conditioning to dramatically improve long-term spatiotemporal consistency.",
+              links: { paper:"https://arxiv.org/abs/2505.21996", project:"https://neurips.cc/virtual/2025/poster/118999" }
+            }},
+            { name: "StableWorld", paper: {
+              title: "StableWorld: Towards Stable and Consistent Long Interactive Video Generation",
+              year: 2026, venue: "arXiv",
+              authors: "StableWorld team",
+              tags: ["Spatial-drift mitigation","Long-horizon","Interactive"],
+              summary: "Tackles spatial drift and scene collapse during long-horizon interactive rollouts in current WMs.",
+              links: { paper:"https://arxiv.org/abs/2601.15281" }
+            }},
+            { name: "Rolling Forcing", paper: {
+              title: "Rolling Forcing: Autoregressive Long Video Diffusion in Real Time",
+              year: 2025, venue: "ICLR 2026",
+              authors: "Liu et al. (Tencent ARC)",
+              tags: ["Streaming AR diffusion","Joint denoise","Attention sink"],
+              summary: "Joint denoising of multiple frames at progressively increasing noise levels suppresses error growth; KV-states of initial frames act as a global anchor (attention sink). Real-time multi-minute streaming generation.",
+              links: { paper:"https://arxiv.org/abs/2509.25161", code:"https://github.com/TencentARC/RollingForcing", project:"https://kunhao-liu.github.io/Rolling_Forcing_Webpage/" }
+            }},
+            { name: "Self-Resampling AR Video Diffusion", paper: {
+              title: "End-to-End Training for Autoregressive Video Diffusion via Self-Resampling",
+              year: 2026, venue: "arXiv",
+              authors: "Self-Resampling team",
+              tags: ["End-to-end AR diffusion","Exposure-bias fix"],
+              summary: "End-to-end training scheme for AR video diffusion using self-resampling, addressing exposure bias from teacher-forcing rollouts.",
+              links: { paper:"https://arxiv.org/abs/2512.15702" }
+            }},
+            { name: "LingBot-World", paper: {
+              title: "Advancing Open-source World Models (LingBot-World)",
+              year: 2026, venue: "arXiv",
+              authors: "LingBot team",
+              tags: ["Minute-horizon","<1s latency","16 fps","Open"],
+              summary: "Open-source world simulator achieving minute-level horizons with sub-second latency at 16 fps real-time interactivity.",
+              links: { paper:"https://arxiv.org/abs/2601.20540" }
+            }},
+          ]
+        },
+      ]
+    },
+
+    /* ---------------- 2. Driving world models ---------------- */
+    {
+      name: "Driving World Models",
+      children: [
+        { name: "GAIA-1 (Wayve)", paper: {
+          title: "GAIA-1: A Generative World Model for Autonomous Driving",
+          year: 2023, venue: "Tech report (Wayve)",
+          authors: "Wayve",
+          tags: ["9B autoregressive","Action+text","Future video rollouts"],
+          summary: "Autoregressive transformer over image/text/action tokens. Generates future driving rollouts conditioned on ego-vehicle actions ('steer left') or text edits to the scene ('change traffic light to red').",
+          links: { paper:"https://arxiv.org/abs/2309.17080" }
+        }},
+        { name: "GAIA-2 (Wayve)", paper: {
+          title: "GAIA-2: A Controllable Multi-View Generative World Model for Autonomous Driving",
+          year: 2025, venue: "Tech report (Wayve, Mar 2025)",
+          authors: "Wayve",
+          tags: ["Multi-view","Controllable","Diffusion"],
+          summary: "Multi-camera generative driving world model with explicit controllability over weather, agents, ego-action and viewpoint.",
+          links: { paper:"https://wayve.ai/wp-content/uploads/2025/03/GAIA_2_Technical_Report.pdf" }
+        }},
+        { name: "Vista", paper: {
+          title: "Vista: A Generalizable Driving World Model with High Fidelity and Versatile Controllability",
+          year: 2024, venue: "NeurIPS 2024",
+          authors: "Gao et al.",
+          tags: ["Generalizable","High-fidelity","Action-conditioned"],
+          summary: "Diffusion driving world model emphasizing cross-dataset generalization and rich controllability (low-level controls, goal points, instructions).",
+          links: { paper:"https://arxiv.org/abs/2405.17398" }
+        }},
+        { name: "DriveDreamer", paper: {
+          title: "DriveDreamer: Towards Real-World-Driven World Models for Autonomous Driving",
+          year: 2024, venue: "ECCV 2024",
+          authors: "Wang et al.",
+          tags: ["Real-world driving","Action prediction","Controllable video"],
+          summary: "Pioneer in real-world-driven (not sim) driving WMs. Predicts different futures conditioned on input driving actions and aligns with text/HDMap/box prompts.",
+          links: { project:"https://drivedreamer.github.io/" }
+        }},
+        { name: "DriveDreamer-2 / DriveDreamer4D / ReconDreamer", paper: {
+          title: "DriveDreamer family — multi-view & 4D extensions",
+          year: 2024, venue: "arXiv / CVPR 2025",
+          authors: "JeffWang group",
+          tags: ["Multi-view","4D reconstruction","Closed-loop sim"],
+          summary: "Extensions of DriveDreamer: DriveDreamer-2 adds language-driven user-defined scenarios; DriveDreamer4D leverages WM priors for 4D scene reconstruction; ReconDreamer enables closed-loop driving simulation.",
+          links: { code:"https://github.com/JeffWang987/DriveDreamer" }
+        }},
+        { name: "MagicDrive / MagicDrive3D", paper: {
+          title: "MagicDrive: Street View Generation with Diverse 3D Geometry Control",
+          year: 2024, venue: "ICLR 2024",
+          authors: "Gao et al.",
+          tags: ["BEV/3D-box conditioning","Street view","Multi-view"],
+          summary: "Conditions video generation on 3D bounding boxes, HDMaps, ego-trajectory, weather and time. MagicDrive3D extends to 3D-consistent multi-view rollouts.",
+          links: { paper:"https://arxiv.org/abs/2310.02601" }
+        }},
+        { name: "Drive-WM", paper: {
+          title: "Drive-WM: Driving into the Future with Multiview World Model",
+          year: 2024, venue: "CVPR 2024",
+          authors: "Wang et al.",
+          tags: ["Multi-view consistency","View factorization","Planning"],
+          summary: "Multi-view driving world model that factorizes views to enforce cross-camera consistency, then uses imagined rollouts for end-to-end planning.",
+          links: { paper:"https://arxiv.org/abs/2311.17918" }
+        }},
+        { name: "DriveWorld", paper: {
+          title: "DriveWorld: 4D Pre-trained Scene Understanding via World Models for Autonomous Driving",
+          year: 2024, venue: "CVPR 2024",
+          authors: "Min et al.",
+          tags: ["4D pretraining","Occupancy","Perception transfer"],
+          summary: "Uses world-model objectives (4D scene completion / occupancy forecasting) as a pretraining task that boosts downstream perception.",
+          links: { paper:"https://arxiv.org/abs/2405.04390" }
+        }},
+        { name: "DriVerse", paper: {
+          title: "DriVerse: Navigation World Model via Multimodal Trajectory Prompting and Motion Alignment",
+          year: 2025, venue: "arXiv",
+          authors: "DriVerse team",
+          tags: ["Trajectory prompts","Motion alignment","Sim from real"],
+          summary: "Driving navigation world model conditioned on multimodal trajectory prompts with explicit motion alignment.",
+          links: { paper:"https://arxiv.org/abs/2504.18576" }
+        }},
+        { name: "Cosmos-Drive (NVIDIA)", paper: {
+          title: "Cosmos-Drive: Driving variant of NVIDIA Cosmos WFMs",
+          year: 2025, venue: "NVIDIA",
+          authors: "NVIDIA",
+          tags: ["WFM finetune","Sim-to-real","Synthetic data"],
+          summary: "Driving-domain post-trained Cosmos world foundation models for synthetic data generation, sensor simulation, and policy evaluation.",
+          links: { project:"https://www.nvidia.com/en-us/ai/cosmos/" }
+        }},
+        { name: "Cosmos-Drive-Dreams (NVIDIA)", paper: {
+          title: "Cosmos-Drive-Dreams: Scalable Synthetic Driving Data Generation with WFMs",
+          year: 2025, venue: "NVIDIA Toronto AI Lab",
+          authors: "NVIDIA",
+          tags: ["Synthetic driving data","WFM-driven","Open repo"],
+          summary: "Pipeline that uses Cosmos WFMs to scale synthetic driving data — diverse weather/lighting/agent variations conditioned on real seed clips.",
+          links: { code:"https://github.com/nv-tlabs/Cosmos-Drive-Dreams" }
+        }},
+        { name: "OccWorld", paper: {
+          title: "OccWorld: Learning a 3D Occupancy World Model for Autonomous Driving",
+          year: 2024, venue: "ECCV 2024",
+          authors: "Zheng et al.",
+          tags: ["3D occupancy","Autoregressive scene tokens","Forecasting"],
+          summary: "Forecasts the future as 3D occupancy rather than RGB — voxels are tokenized and rolled out autoregressively for joint scene+ego forecasting.",
+          links: { paper:"https://link.springer.com/chapter/10.1007/978-3-031-72624-8_4" }
+        }},
+        { name: "Drive-OccWorld", paper: {
+          title: "Driving in the Occupancy World: Vision-Centric 4D Occupancy Forecasting and Planning via WMs",
+          year: 2025, venue: "AAAI 2025 (Oral)",
+          authors: "Yang et al.",
+          tags: ["4D occupancy","Trajectory-conditioned heads","Closed-loop planning"],
+          summary: "Adds flexible action conditions to OccWorld and integrates with a planner — predicts occupancy futures for various ego-trajectories and selects best by cost.",
+          links: { project:"https://drive-occworld.github.io/", paper:"https://arxiv.org/abs/2408.14197" }
+        }},
+        { name: "Genesis (driving)", paper: {
+          title: "Genesis: Multimodal Driving Scene Generation with World Models",
+          year: 2025, venue: "arXiv 2025",
+          authors: "Genesis driving team",
+          tags: ["Multimodal","Scene generation","Driving"],
+          summary: "Generates multimodal driving scenes (video + LiDAR + box layouts) under a unified world-model objective.",
+          links: { project:"https://github.com/HaoranZhuExplorer/World-Models-Autonomous-Driving-Latest-Survey" }
+        }},
+        { name: "Orbis (driving)", paper: {
+          title: "Orbis: Long-Horizon Driving World Model",
+          year: 2025, venue: "arXiv 2025",
+          authors: "Orbis team",
+          tags: ["Long-horizon","Closed-loop","Driving"],
+          summary: "Targets the long-horizon prediction problem in driving WMs — stable rollouts beyond a few seconds.",
+          links: { project:"https://github.com/HaoranZhuExplorer/World-Models-Autonomous-Driving-Latest-Survey" }
+        }},
+        { name: "World4Drive", paper: {
+          title: "World4Drive: End-to-End Autonomous Driving via Latent World Model",
+          year: 2025, venue: "arXiv 2025",
+          authors: "World4Drive team",
+          tags: ["Latent WM","End-to-end","Driving"],
+          summary: "End-to-end planner on top of a latent driving world model; imagined latent rollouts replace explicit perception+planning stacks.",
+          links: { project:"https://github.com/HaoranZhuExplorer/World-Models-Autonomous-Driving-Latest-Survey" }
+        }},
+      ]
+    },
+
+    /* ---------------- 3. Embodied / Robot world models ---------------- */
+    {
+      name: "Embodied & Robot World Models",
+      children: [
+        { name: "UniSim", paper: {
+          title: "Learning Interactive Real-World Simulators (UniSim)",
+          year: 2024, venue: "ICLR 2024 (Outstanding Paper)",
+          authors: "Yang, Du, Ghasemipour et al.",
+          tags: ["Universal sim","Action-conditioned","Diffusion"],
+          summary: "Trains a single action-conditioned video model from heterogeneous sources (robot data, human video, simulation, navigation). Acts as a universal interactive simulator for downstream policy & VLM training.",
+          links: { paper:"https://arxiv.org/abs/2310.06114" }
+        }},
+        { name: "RoboDreamer", paper: {
+          title: "RoboDreamer: Learning Compositional World Models for Robot Imagination",
+          year: 2024, venue: "ICML 2024",
+          authors: "Zhou et al.",
+          tags: ["Compositional","Language primitives","Manipulation"],
+          summary: "Factorizes video generation by parsing natural-language instructions into reusable lower-level primitives, enabling compositional generalization to unseen instructions.",
+          links: { project:"https://robovideo.github.io/" }
+        }},
+        { name: "IRASim", paper: {
+          title: "IRASim: A Fine-Grained World Model for Robot Manipulation",
+          year: 2024, venue: "arXiv",
+          authors: "Zhu et al.",
+          tags: ["Diffusion Transformer","Frame-level action conditioning","Manipulation"],
+          summary: "Diffusion transformer with frame-level action-conditioning blocks that explicitly align each robot action with its corresponding output frame, capturing fine-grained interaction dynamics.",
+          links: { paper:"https://arxiv.org/abs/2406.14540" }
+        }},
+        { name: "1X World Model", paper: {
+          title: "1X World Model: Evaluating Bits, not Atoms",
+          year: 2024, venue: "1X Tech",
+          authors: "1X",
+          tags: ["Humanoid","Eval-as-WM","Per-step low-level action"],
+          summary: "Humanoid-robot world model proposed primarily as an evaluation harness — running policy rollouts in pixels rather than physical hardware ('bits, not atoms').",
+          links: { paper:"https://www.1x.tech/1x-world-model.pdf" }
+        }},
+        { name: "NVIDIA Cosmos (Predict / Transfer / Reason / Policy)", paper: {
+          title: "Cosmos World Foundation Model Platform for Physical AI",
+          year: 2025, venue: "NVIDIA",
+          authors: "NVIDIA",
+          tags: ["WFM platform","Action post-training","Sim-to-real"],
+          summary: "Open WFMs (Predict 1/2/2.5) plus Transfer (controllable sim2real), Reason (physical-plausibility VLM) and Policy (visuomotor fine-tuning, latent frame injection of 6-DoF EE pose + gripper).",
+          links: { project:"https://www.nvidia.com/en-us/ai/cosmos/", paper:"https://arxiv.org/abs/2501.03575" }
+        }},
+        { name: "DayDreamer", paper: {
+          title: "DayDreamer: World Models for Physical Robot Learning",
+          year: 2022, venue: "CoRL 2022",
+          authors: "Wu, Escontrela, Hafner, Goldberg, Abbeel",
+          tags: ["Dreamer on real robots","Sample efficient"],
+          summary: "Applies DreamerV2 directly to real robots (quadruped, manipulator) — first demonstration that latent-imagination RL learns useful policies on physical hardware in hours.",
+          links: { paper:"https://arxiv.org/abs/2206.14176" }
+        }},
+        { name: "GR00T-Dreams (NVIDIA)", paper: {
+          title: "GR00T-Dreams: Synthetic Trajectory Data for Humanoids via WFMs",
+          year: 2025, venue: "NVIDIA Isaac",
+          authors: "NVIDIA GEAR",
+          tags: ["Humanoid","Synthetic rollouts","VLA training data"],
+          summary: "Reference workflow that prompts Cosmos WFMs with a single image + language instruction to synthesize 'dream' trajectories that bootstrap GR00T VLA training.",
+          links: { code:"https://github.com/NVIDIA/GR00T-Dreams" }
+        }},
+        { name: "DreamGen (NVIDIA)", paper: {
+          title: "DreamGen: Unlocking Generalization in Robot Learning through Neural Trajectories",
+          year: 2025, venue: "NVIDIA GEAR / arXiv 2505.12705",
+          authors: "Jang et al.",
+          tags: ["4-stage pipeline","Neural trajectories","43% novel-behavior success"],
+          summary: "4-stage pipeline that turns video WMs into a robot data factory: trains policies that generalize to 22 new behaviors in seen+unseen environments using teleop data from a single pick-and-place task. Boosts GR00T N1 from 0% → 43% on novel behaviors.",
+          links: { paper:"https://arxiv.org/abs/2505.12705", project:"https://research.nvidia.com/labs/gear/dreamgen/" }
+        }},
+        { name: "TesserAct (4D Embodied WM)", paper: {
+          title: "Learning 4D Embodied World Models (TesserAct)",
+          year: 2025, venue: "ICCV 2025",
+          authors: "Zhen, Sun, Zhang et al. (UMass Embodied AGI)",
+          tags: ["RGB-DN video","4D scene","Inverse dynamics"],
+          summary: "First open 4D embodied WM: jointly predicts RGB + depth + normal videos given image+text+actions; reconstructs a 4D scene that enables accurate inverse-dynamics for an embodied agent.",
+          links: { paper:"https://openaccess.thecvf.com/content/ICCV2025/papers/Zhen_Learning_4D_Embodied_World_Models_ICCV_2025_paper.pdf", code:"https://github.com/UMass-Embodied-AGI/TesserAct" }
+        }},
+        { name: "Aether (Geometric WM)", paper: {
+          title: "Aether: Geometric-Aware Unified World Modeling",
+          year: 2025, venue: "ICCV 2025 (Outstanding @ RIWM)",
+          authors: "Zhu, Wang et al. (InternRobotics)",
+          tags: ["4D recon + prediction + planning","Synthetic-only training","Zero-shot real"],
+          summary: "Unified framework jointly optimizing (i) 4D dynamic reconstruction, (ii) action-conditioned video prediction, (iii) goal-conditioned visual planning. Trained only on synthetic data yet zero-shots to real scenes via a geometry-informed action space.",
+          links: { paper:"https://arxiv.org/abs/2503.18945", code:"https://github.com/OpenRobotLab/Aether" }
+        }},
+        { name: "RoboScape", paper: {
+          title: "RoboScape: Physics-informed Embodied World Model",
+          year: 2025, venue: "ICCV 2025",
+          authors: "RoboScape team",
+          tags: ["Physics-informed","Policy evaluator","Synthetic data"],
+          summary: "Physics-informed embodied WM that doubles as a policy evaluator — generates training data and ranks policies by predicted-rollout quality without real robot interaction.",
+          links: { project:"https://www.google.com/search?q=RoboScape+Physics-informed+Embodied+World+Model+ICCV+2025" }
+        }},
+        { name: "WorldVLA", paper: {
+          title: "WorldVLA: An Autoregressive Action World Model",
+          year: 2025, venue: "arXiv",
+          authors: "WorldVLA team",
+          tags: ["Unified action+image","Autoregressive"],
+          summary: "Unifies action and image understanding/generation in one autoregressive model — bridges VLA control with image-space world prediction.",
+          links: { project:"https://github.com/jonyzhang2023/awesome-embodied-vla-va-vln" }
+        }},
+        { name: "Cosmos-Predict 2.5 / Transfer 2.5 / Reason 2", paper: {
+          title: "Cosmos Predict 2.5 & Transfer 2.5 & Reason 2 (NVIDIA)",
+          year: 2025, venue: "NVIDIA (Oct 2025 / Feb 2026)",
+          authors: "NVIDIA",
+          tags: ["Flow model","Text/Image/Video2World unified","2B & 14B","CoT physical reasoning"],
+          summary: "Predict 2.5: flow-based WFM unifying Text2World/Image2World/Video2World; Cosmos-Reason1 used as text encoder; trained on 200M video clips + RL post-training; up to 30s clips. Transfer 2.5: multi-control sim2real on top of Predict 2.5. Reason 2: improved spatiotemporal CoT reasoning for physical AI.",
+          links: { paper:"https://arxiv.org/abs/2511.00062", code:"https://github.com/nvidia-cosmos/cosmos-predict2.5", project:"https://huggingface.co/blog/nvidia/cosmos-predict-and-transfer2-5" }
+        }},
+      ]
+    },
+
+    /* ---------------- 4. RL inside world models ---------------- */
+    {
+      name: "RL Inside World Models (Imagination-based)",
+      children: [
+        { name: "PlaNet", paper: {
+          title: "Learning Latent Dynamics for Planning from Pixels",
+          year: 2019, venue: "ICML 2019",
+          authors: "Hafner et al.",
+          tags: ["RSSM","Latent dynamics","Planning"],
+          summary: "Introduced the Recurrent State-Space Model (RSSM) — a stochastic+deterministic latent dynamics model — and used it for visual control with online planning.",
+          links: { paper:"https://arxiv.org/abs/1811.04551" }
+        }},
+        { name: "Dreamer V1 / V2", paper: {
+          title: "Dream to Control & Mastering Atari with Discrete World Models",
+          year: 2020, venue: "ICLR 2020 / 2021",
+          authors: "Hafner et al.",
+          tags: ["Imagined trajectories","Actor-critic","Atari SOTA"],
+          summary: "Trains an actor-critic entirely inside an imagined latent rollout. V2 introduces categorical latents, beating model-free methods on Atari with much less data.",
+          links: { paper:"https://arxiv.org/abs/2010.02193" }
+        }},
+        { name: "DreamerV3", paper: {
+          title: "Mastering Diverse Domains through World Models",
+          year: 2025, venue: "Nature 2025 (orig. arXiv 2023)",
+          authors: "Hafner, Pasukonis, Ba, Lillicrap",
+          tags: ["General","150+ tasks","One config","Diamond in Minecraft"],
+          summary: "Single algorithm + single hyperparameter set masters 150+ tasks across continuous & discrete control, sparse rewards, and 3D navigation. First agent to mine a diamond in Minecraft from scratch.",
+          links: { paper:"https://www.nature.com/articles/s41586-025-08744-2", code:"https://github.com/danijar/dreamerv3" }
+        }},
+        { name: "Dreamer 4 (Training Agents Inside Scalable WMs)", paper: {
+          title: "Dreamer 4: Training Agents Inside of Scalable World Models",
+          year: 2025, venue: "DeepMind / arXiv 2509.24527",
+          authors: "Hafner, Yan, Lillicrap et al.",
+          tags: ["Block-causal transformer","Shortcut forcing","Diamond from offline data","100× less data than VPT"],
+          summary: "Block-causal transformer WM that jointly attends over spatial patches and temporal sequences; runs real-time on a single GPU via 'shortcut forcing'. First agent to mine Minecraft diamonds purely from offline data — 100× more data-efficient than VPT.",
+          links: { paper:"https://arxiv.org/abs/2509.24527", project:"https://danijar.com/project/dreamer4/" }
+        }},
+        { name: "Video Prediction Policy (VPP)", paper: {
+          title: "Video Prediction Policy: A Generalist Robot Policy with Predictive Visual Representations",
+          year: 2025, venue: "ICML 2025 Spotlight",
+          authors: "VPP authors",
+          tags: ["Implicit IDM on VDM","Generalist robot policy"],
+          summary: "Generalist robot policy conditioned on predictive visual representations inside video diffusion models — learns an implicit inverse-dynamics model on top of a VDM.",
+          links: { paper:"https://arxiv.org/abs/2412.14803", project:"https://video-prediction-policy.github.io/" }
+        }},
+        { name: "MuZero", paper: {
+          title: "Mastering Atari, Go, Chess and Shogi by Planning with a Learned Model",
+          year: 2020, venue: "Nature 2020",
+          authors: "Schrittwieser et al. (DeepMind)",
+          tags: ["MCTS","Implicit dynamics","Reward-only objective"],
+          summary: "Plans with a learned latent model trained only to predict rewards/values/policies — no pixel reconstruction. Combined with MCTS, masters Atari and board games.",
+          links: { paper:"https://arxiv.org/abs/1911.08265" }
+        }},
+        { name: "IRIS", paper: {
+          title: "IRIS: Transformers are Sample-Efficient World Models",
+          year: 2023, venue: "ICLR 2023 (Oral)",
+          authors: "Micheli, Alonso, Fleuret",
+          tags: ["Discrete tokens","Transformer WM","Atari 100k"],
+          summary: "Treats world modeling as next-token prediction over a VQ-tokenized image + action sequence. Strong Atari 100k results.",
+          links: { paper:"https://arxiv.org/abs/2209.00588" }
+        }},
+        { name: "TWM", paper: {
+          title: "Transformer-based World Models Are Happy With 100k Interactions",
+          year: 2023, venue: "ICLR 2023",
+          authors: "Robine et al.",
+          tags: ["Transformer-XL","Decision-Transformer-like"],
+          summary: "Transformer-XL world model for sample-efficient RL.",
+          links: { paper:"https://arxiv.org/abs/2303.07109" }
+        }},
+        { name: "STORM", paper: {
+          title: "STORM: Efficient Stochastic Transformer based World Models for RL",
+          year: 2023, venue: "NeurIPS 2023",
+          authors: "Zhang et al.",
+          tags: ["Stochastic","Efficient","Atari"],
+          summary: "Stochastic transformer WM with strong Atari results, especially in environments with multiple/large reward-relevant objects.",
+          links: { paper:"https://arxiv.org/abs/2310.09615" }
+        }},
+        { name: "Director", paper: {
+          title: "Director: Hierarchical Planning in Generative Models",
+          year: 2022, venue: "NeurIPS 2022",
+          authors: "Hafner et al.",
+          tags: ["Hierarchical","Goal-conditioned imagination"],
+          summary: "Hierarchical agent that plans by selecting subgoals in the latent space of a world model — solves long-horizon tasks like sparse-reward 3D mazes.",
+          links: { paper:"https://arxiv.org/abs/2206.04114" }
+        }},
+        { name: "MuDreamer", paper: {
+          title: "MuDreamer: Predictive World Models without Reconstruction",
+          year: 2024, venue: "ICLR 2024 Workshop",
+          authors: "MuDreamer team",
+          tags: ["No pixel recon","Reward-relevant","MuZero × Dreamer"],
+          summary: "Dreamer-style imagination but trained without pixel reconstruction — only reward, continuation and value, à la MuZero — focusing capacity on task-relevant features.",
+          links: { paper:"https://openreview.net/forum?id=rDc7g6e2zz" }
+        }},
+      ]
+    },
+
+    /* ---------------- 5. Latent action models ---------------- */
+    {
+      name: "Latent Action Models (action-free pretraining)",
+      children: [
+        { name: "LAPO", paper: {
+          title: "Learning to Act without Actions (LAPO)",
+          year: 2023, venue: "ICLR 2024",
+          authors: "Schmidt, Jiang",
+          tags: ["IDM+FDM","Unsupervised","Latent action"],
+          summary: "Recovers latent actions purely from observation streams by enforcing predictive consistency between an inverse dynamics model and a forward dynamics model.",
+          links: { paper:"https://arxiv.org/abs/2312.10812" }
+        }},
+        { name: "LAPA", paper: {
+          title: "Latent Action Pretraining from Videos",
+          year: 2025, venue: "ICLR 2025",
+          authors: "Ye et al.",
+          tags: ["VQ-VAE","VLA pretraining","No robot labels"],
+          summary: "First unsupervised pretraining recipe for VLA models — discretizes latent actions between video frames with a VQ-VAE objective, then pretrains a latent VLA to predict them.",
+          links: { paper:"https://arxiv.org/abs/2410.11758", project:"https://latentactionpretraining.github.io/" }
+        }},
+        { name: "Genie LAM", paper: {
+          title: "Latent Action Model component of Genie",
+          year: 2024, venue: "ICML 2024",
+          authors: "DeepMind",
+          tags: ["Unsupervised","Discrete latent actions","Internet video"],
+          summary: "The LAM module inside Genie infers a small discrete action vocabulary purely from unlabeled videos — the basis for user controllability in Genie 1/2/3.",
+          links: { paper:"https://arxiv.org/abs/2402.15391" }
+        }},
+        { name: "VPT", paper: {
+          title: "Video PreTraining (VPT): Learning to Act by Watching Unlabeled Online Videos",
+          year: 2022, venue: "NeurIPS 2022",
+          authors: "Baker et al. (OpenAI)",
+          tags: ["Inverse dynamics labelling","Minecraft","Behavior cloning at scale"],
+          summary: "Learns an IDM from a small labeled set, uses it to pseudo-label internet Minecraft videos with actions, then trains a behavior-cloning agent at scale.",
+          links: { paper:"https://arxiv.org/abs/2206.11795" }
+        }},
+        { name: "CLAM", paper: {
+          title: "CLAM: Continuous Latent Action Models for Robot Learning",
+          year: 2025, venue: "USC LIRA",
+          authors: "Liang et al.",
+          tags: ["Continuous latent","Robot","Action-free video"],
+          summary: "Replaces discrete latent actions with a continuous latent action space — better suited to fine-grained robot control.",
+          links: { paper:"https://liralab.usc.edu/pdfs/publications/liang2025clam.pdf" }
+        }},
+        { name: "Factored LAM", paper: {
+          title: "Factored Latent Action World Models",
+          year: 2026, venue: "arXiv",
+          authors: "Factored LAM team",
+          tags: ["Factored actions","Disentanglement"],
+          summary: "Factorizes the latent action space into independent axes, improving controllability and transfer.",
+          links: { paper:"https://arxiv.org/abs/2602.16229" }
+        }},
+        { name: "What Do LAMs Actually Learn?", paper: {
+          title: "What Do Latent Action Models Actually Learn?",
+          year: 2025, venue: "arXiv",
+          authors: "Analysis paper",
+          tags: ["Probing","Interpretability"],
+          summary: "Empirical study of what LAMs encode — finds they often capture camera/agent motion more than scene-level dynamics.",
+          links: { paper:"https://arxiv.org/abs/2506.15691" }
+        }},
+      ]
+    },
+
+    /* ---------------- 6. JEPA family ---------------- */
+    {
+      name: "JEPA / Predictive Embedding World Models",
+      children: [
+        { name: "I-JEPA", paper: {
+          title: "Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture",
+          year: 2023, venue: "CVPR 2023",
+          authors: "Assran et al. (Meta)",
+          tags: ["Image SSL","Predict-in-latent","Non-generative"],
+          summary: "First instantiation of LeCun's JEPA — predicts representations of masked image regions from context regions, in latent space.",
+          links: { paper:"https://arxiv.org/abs/2301.08243" }
+        }},
+        { name: "V-JEPA", paper: {
+          title: "V-JEPA: Video Joint-Embedding Predictive Architecture",
+          year: 2024, venue: "Meta AI",
+          authors: "Bardes et al. (Meta)",
+          tags: ["Video SSL","Masked spatio-temporal","Non-generative"],
+          summary: "Extends JEPA to video — encoder predicts masked spatio-temporal regions in learned latent space rather than reconstructing pixels.",
+          links: { project:"https://ai.meta.com/blog/v-jepa-yann-lecun-ai-model-video-joint-embedding-predictive-architecture/" }
+        }},
+        { name: "V-JEPA 2 & V-JEPA 2-AC", paper: {
+          title: "V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning",
+          year: 2025, venue: "arXiv",
+          authors: "Meta FAIR",
+          tags: ["1M+ hrs video","Action-conditioned variant","Zero-shot Franka"],
+          summary: "Pretrained on >1M hours of internet video. Action-conditioned post-training (V-JEPA 2-AC) on <62 hrs of unlabeled robot video enables zero-shot planning on Franka arms.",
+          links: { paper:"https://arxiv.org/abs/2506.09985" }
+        }},
+      ]
+    },
+
+    /* ---------------- 7. Vision-Language-Action (world-action) ---------------- */
+    {
+      name: "Vision-Language-Action / World-Action Models",
+      children: [
+        { name: "RT-2 (Google DeepMind)", paper: {
+          title: "RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control",
+          year: 2023, venue: "CoRL 2023",
+          authors: "Google DeepMind",
+          tags: ["Discrete action tokens","VLM finetune","Manipulation"],
+          summary: "Established the modern VLA paradigm: tokenize robot actions and train a fine-tuned VLM to emit them, transferring web-scale semantic knowledge to manipulation.",
+          links: { project:"https://robotics-transformer2.github.io/" }
+        }},
+        { name: "OpenVLA", paper: {
+          title: "OpenVLA: An Open-Source Vision-Language-Action Model",
+          year: 2024, venue: "arXiv (CoRL 2024)",
+          authors: "Kim, Pertsch, Karamcheti et al.",
+          tags: ["7B params","Open-X-Embodiment","Open weights"],
+          summary: "7B-parameter open VLA trained on 1M+ episodes from Open-X-Embodiment. Outperforms RT-2 on manipulation benchmarks despite smaller size.",
+          links: { paper:"https://arxiv.org/abs/2406.09246", project:"https://openvla.github.io/" }
+        }},
+        { name: "Octo", paper: {
+          title: "Octo: An Open-Source Generalist Robot Policy",
+          year: 2024, venue: "RSS 2024",
+          authors: "UC Berkeley",
+          tags: ["27M / 93M","Diffusion head","Generalist"],
+          summary: "Lightweight transformer policy with diffusion action head; trained on Open-X-Embodiment.",
+          links: { paper:"https://arxiv.org/abs/2405.12213" }
+        }},
+        { name: "π0 (Physical Intelligence)", paper: {
+          title: "π0: A Vision-Language-Action Flow Model for General Robot Control",
+          year: 2024, venue: "Physical Intelligence",
+          authors: "Black et al.",
+          tags: ["Flow matching","High-frequency control","Continuous actions"],
+          summary: "VLA with continuous action output via flow matching, supporting dexterous high-frequency control.",
+          links: { paper:"https://arxiv.org/abs/2410.24164" }
+        }},
+        { name: "GR00T N1 / N1.5 (NVIDIA)", paper: {
+          title: "GR00T N1 / N1.5: Foundation Models for Humanoid Robots",
+          year: 2025, venue: "NVIDIA",
+          authors: "NVIDIA",
+          tags: ["Humanoid","2B params","Synthetic+real","DreamGen-trained N1.5"],
+          summary: "2B-parameter VLA for humanoids trained on synthetic data from Omniverse+Cosmos + real teleop. N1.5 integrates DreamGen-generated synthetic trajectories for stronger generalization.",
+          links: { project:"https://developer.nvidia.com/isaac" }
+        }},
+        { name: "CoT-VLA", paper: {
+          title: "CoT-VLA: Visual Chain-of-Thought Reasoning for Vision-Language-Action Models",
+          year: 2025, venue: "CVPR 2025",
+          authors: "Zhao et al.",
+          tags: ["Visual CoT","Sub-goal images","Reasoning"],
+          summary: "Adds visual chain-of-thought (sub-goal images) to VLAs so the model 'imagines' intermediate states before acting — improves long-horizon manipulation.",
+          links: { paper:"https://openaccess.thecvf.com/content/CVPR2025/papers/Zhao_CoT-VLA_Visual_Chain-of-Thought_Reasoning_for_Vision-Language-Action_Models_CVPR_2025_paper.pdf" }
+        }},
+        { name: "UP-VLA", paper: {
+          title: "UP-VLA: A Unified Understanding and Prediction Model for Embodied Agents",
+          year: 2025, venue: "ICML 2025",
+          authors: "UP-VLA authors",
+          tags: ["Unified understand+predict","Embodied"],
+          summary: "Unifies vision-language understanding with future prediction in one model — predict-then-act.",
+          links: { project:"https://icml.cc/virtual/2025" }
+        }},
+        { name: "Dita", paper: {
+          title: "Dita: Scaling Diffusion Transformer for Generalist Vision-Language-Action Policy",
+          year: 2025, venue: "ICCV 2025",
+          authors: "Hou et al.",
+          tags: ["Diffusion transformer","Generalist VLA"],
+          summary: "Scales diffusion-transformer architectures for VLA policies — strong cross-embodiment generalization with continuous action heads.",
+          links: { paper:"https://openaccess.thecvf.com/content/ICCV2025/papers/Hou_Dita_Scaling_Diffusion_Transformer_for_Generalist_Vision-Language-Action_Policy_ICCV_2025_paper.pdf" }
+        }},
+      ]
+    },
+
+    /* ---------------- 8. 3D / 4D / persistent worlds ---------------- */
+    {
+      name: "3D / 4D / Persistent World Models",
+      children: [
+        { name: "World Labs — Marble", paper: {
+          title: "Marble: A Multimodal World Model",
+          year: 2025, venue: "World Labs",
+          authors: "World Labs (Fei-Fei Li et al.)",
+          tags: ["3DGS export","Persistent","Editable"],
+          summary: "Generates persistent, editable 3D worlds from text/image/video/coarse 3D layout. Exports to Gaussian splats, meshes, or video — geometry stays consistent across revisits.",
+          links: { project:"https://www.worldlabs.ai/blog/marble-world-model" }
+        }},
+        { name: "Spark 2.0 (World Labs)", paper: {
+          title: "Streaming 3DGS Worlds on the Web (Spark 2.0)",
+          year: 2025, venue: "World Labs",
+          authors: "World Labs",
+          tags: ["3DGS LOD","Streaming","Browser-native"],
+          summary: "Web 3DGS renderer with continuous LOD, .RAD progressive streaming format, and virtual splat paging for effectively unbounded splat scenes on a fixed GPU memory budget.",
+          links: { project:"https://www.worldlabs.ai/blog/spark-2.0" }
+        }},
+        { name: "3D & 4D World Modeling: A Survey", paper: {
+          title: "3D and 4D World Modeling: A Survey",
+          year: 2025, venue: "arXiv",
+          authors: "WorldBench team",
+          tags: ["Survey","3D/4D","Taxonomy"],
+          summary: "Survey of 3D/4D world modeling — explicit representations (NeRF/3DGS/voxels), implicit dynamics, and hybrid generative-+-geometric pipelines.",
+          links: { paper:"https://worldbench.github.io/survey.pdf" }
+        }},
+      ]
+    },
+
+    /* ---------------- 9. Long-horizon memory ---------------- */
+    {
+      name: "Long-Horizon Memory & Consistency",
+      children: [
+        { name: "WorldMem", paper: {
+          title: "WorldMem: Long-term Consistent World Simulation with Memory",
+          year: 2025, venue: "NeurIPS 2025",
+          authors: "Xiao et al.",
+          tags: ["External memory","CDiT","Action-conditioned"],
+          summary: "Conditional Diffusion Transformer with an external memory bank that stores visual+state info; retrieves the most relevant memories when generating new frames, removing the bounded-horizon constraint.",
+          links: { paper:"https://arxiv.org/abs/2504.12369", code:"https://github.com/xizaoqu/WorldMem" }
+        }},
+        { name: "Owl-1", paper: {
+          title: "Owl-1: Omni World Model for Consistent Long Video Generation",
+          year: 2024, venue: "arXiv",
+          authors: "Owl-1 team",
+          tags: ["Latent state","Long video","Coherent conditions"],
+          summary: "Models long-term scene developments in a latent state and decodes them via video generation, producing more coherent long rollouts.",
+          links: { paper:"https://arxiv.org/abs/2412.09600" }
+        }},
+        { name: "Video WMs with Long-term Spatial Memory", paper: {
+          title: "Video World Models with Long-term Spatial Memory",
+          year: 2025, venue: "arXiv",
+          authors: "SpMem team",
+          tags: ["Geometry-grounded","Spatial memory","Revisit consistency"],
+          summary: "Geometry-grounded long-term spatial memory module — store/retrieve mechanism specifically aimed at scene revisit consistency.",
+          links: { paper:"https://arxiv.org/abs/2506.05284", project:"https://spmem.github.io/" }
+        }},
+        { name: "MosaicMem", paper: {
+          title: "MosaicMem: Hybrid Spatial Memory for Controllable Video World Models",
+          year: 2026, venue: "arXiv",
+          authors: "MosaicMem team",
+          tags: ["Hybrid memory","Controllable"],
+          summary: "Hybrid (semantic + spatial) memory module for video world models that targets controllability over long horizons.",
+          links: { paper:"https://arxiv.org/abs/2603.17117" }
+        }},
+      ]
+    },
+
+    /* ---------------- 10. Physics plausibility ---------------- */
+    {
+      name: "Physics Plausibility & Benchmarks",
+      children: [
+        { name: "VideoPhy / VideoPhy-2", paper: {
+          title: "VideoPhy: Evaluating Physical Commonsense in Video Generation",
+          year: 2024, venue: "arXiv (V2 in 2025)",
+          authors: "Bansal et al.",
+          tags: ["Solid/fluid interactions","Human eval","Action-centric (V2)"],
+          summary: "Benchmark of curated prompts probing solid-solid, solid-fluid, fluid-fluid interactions. V2 expands to 200 actions with 1–5 human ratings on semantic, physical and grounding axes.",
+          links: { project:"https://videophy2.github.io/" }
+        }},
+        { name: "PhyGenBench", paper: {
+          title: "PhyGenBench: Towards World Simulator — Crafting Physical Commonsense-Based Benchmark",
+          year: 2025, venue: "ICML 2025",
+          authors: "OpenGVLab",
+          tags: ["Physical commonsense","T2V eval"],
+          summary: "Comprehensive benchmark for physical commonsense in text-to-video generation.",
+          links: { code:"https://github.com/OpenGVLab/PhyGenBench" }
+        }},
+        { name: "PhyWorldBench", paper: {
+          title: "PhyWorldBench: A Comprehensive Evaluation of Physical Realism in T2V Models",
+          year: 2025, venue: "arXiv",
+          authors: "PhyWorldBench team",
+          tags: ["Physical realism","T2V"],
+          summary: "Broad evaluation suite for physical realism across modern T2V models.",
+          links: { paper:"https://arxiv.org/abs/2507.13428" }
+        }},
+        { name: "Morpheus", paper: {
+          title: "Morpheus: Benchmarking Physical Reasoning of Video Generative Models with Real Experiments",
+          year: 2025, venue: "arXiv",
+          authors: "Morpheus team",
+          tags: ["Real experiments","Physical reasoning"],
+          summary: "Compares model rollouts against real physical experiments — captures violations of conservation laws, contact dynamics, etc.",
+          links: { paper:"https://arxiv.org/abs/2504.02918" }
+        }},
+        { name: "Physion-Eval", paper: {
+          title: "Physion-Eval: Evaluating Physical Realism in Generated Video via Human Reasoning",
+          year: 2026, venue: "arXiv",
+          authors: "Physion-Eval team",
+          tags: ["Expert human reasoning","Failure diagnosis"],
+          summary: "Large-scale benchmark of expert human reasoning to diagnose specific physical-realism failures in SOTA video generators.",
+          links: { paper:"https://arxiv.org/abs/2603.19607" }
+        }},
+        { name: "Cosmos-Reason 1 / Reason 2 (NVIDIA)", paper: {
+          title: "Cosmos-Reason: Physical-Plausibility & Spatiotemporal CoT VLM",
+          year: 2026, venue: "NVIDIA (Reason 2 in Feb 2026)",
+          authors: "NVIDIA",
+          tags: ["VLM critic","Physical plausibility","Spatiotemporal CoT"],
+          summary: "VLM critic specialized for physical-plausibility scoring of generated video. Reason 2 adds improved spatiotemporal CoT — supports object localization, motion prediction, and context-aware decisions.",
+          links: { project:"https://nvidia-cosmos.github.io/cosmos-cookbook/recipes/post_training/reason1/physical-plausibility-check/post_training.html" }
+        }},
+        { name: "WorldModelBench", paper: {
+          title: "WorldModelBench: Judging Video Generation Models As World Models",
+          year: 2025, venue: "CVPR 2025 / NeurIPS 2025",
+          authors: "WorldModelBench team",
+          tags: ["7 domains × 56 subdomains","Instruction + commonsense + physics","67K human labels"],
+          summary: "Evaluates video gen as WMs across 7 domains/56 subdomains and 350 prompts. Three axes: instruction following, commonsense, and physical adherence (against 5 physical laws). Crowd-sources 67K human labels and trains a 2B judger that beats GPT-4o.",
+          links: { project:"https://worldmodelbench.github.io/", paper:"https://worldmodelbench.github.io/static/pdfs/3_WorldModelBench_Judging_Vide.pdf" }
+        }},
+        { name: "WorldSimBench", paper: {
+          title: "WorldSimBench: Towards Video Generation Models as World Simulators",
+          year: 2025, venue: "arXiv",
+          authors: "WorldSimBench team",
+          tags: ["Functionality hierarchy","Dual evaluation"],
+          summary: "Hierarchical taxonomy of predictive-model functionality plus a dual-evaluation framework for World Simulators.",
+          links: { project:"https://iranqin.github.io/WorldSimBench.github.io/" }
+        }},
+        { name: "RoboWM-Bench", paper: {
+          title: "RoboWM-Bench: A Benchmark for Evaluating World Models in Robotic Manipulation",
+          year: 2026, venue: "arXiv",
+          authors: "RoboWM-Bench team",
+          tags: ["Manipulation","WM eval"],
+          summary: "Manipulation-focused benchmark for embodied WMs — task-conditioned rollout quality, action consistency, contact dynamics.",
+          links: { paper:"https://arxiv.org/abs/2604.19092" }
+        }},
+      ]
+    },
+
+    /* ---------------- 11. Video foundation as world simulators ---------------- */
+    {
+      name: "Video Foundation Models as World Simulators",
+      children: [
+        { name: "Sora / Sora 2 (OpenAI)", paper: {
+          title: "Video Generation Models as World Simulators (Sora) / Sora 2",
+          year: 2024, venue: "OpenAI",
+          authors: "OpenAI",
+          tags: ["Diffusion-Transformer","Long video","Implicit physics"],
+          summary: "OpenAI framing video generation as world simulation. Sora 2 explicitly improves physics/failure modeling (e.g. realistic basketball rebounds) and adds native audio.",
+          links: { project:"https://openai.com/index/video-generation-models-as-world-simulators/" }
+        }},
+        { name: "Veo 2 / Veo 3 (Google)", paper: {
+          title: "Veo: Google's high-fidelity video model",
+          year: 2024, venue: "Google DeepMind",
+          authors: "Google DeepMind",
+          tags: ["4K","Long-form","Cinematic camera"],
+          summary: "Google's flagship video generator — by Veo 3, native 4K, 20+ s clips, improved physics consistency, native audio.",
+          links: { project:"https://deepmind.google/" }
+        }},
+        { name: "Kling / Pika / Runway Gen-3", paper: {
+          title: "Commercial T2V world simulators (2024–2025)",
+          year: 2025, venue: "Various",
+          authors: "Kling AI / Pika / Runway",
+          tags: ["T2V","Commercial","Camera control"],
+          summary: "Successive generations of commercial T2V models that increasingly emphasize physics consistency and explicit camera/motion controls — included as 'implicit world models' in the broader landscape.",
+          links: { project:"https://pinggy.io/blog/best_video_generation_ai_models/" }
+        }},
+        { name: "Simulating the Visual World — Roadmap", paper: {
+          title: "Simulating the Visual World with Artificial Intelligence: A Roadmap",
+          year: 2025, venue: "arXiv",
+          authors: "Roadmap authors",
+          tags: ["Position paper","Visual world simulation"],
+          summary: "Position paper laying out the research roadmap for visual world simulation: data, controllability, physics, evaluation.",
+          links: { paper:"https://arxiv.org/abs/2511.08585" }
+        }},
+      ]
+    },
+
+    /* ---------------- 12. Surveys & meta resources ---------------- */
+    {
+      name: "Surveys, Benchmarks & Awesome Lists",
+      children: [
+        { name: "Understanding World or Predicting Future? (Tsinghua FIB)", paper: {
+          title: "Understanding World or Predicting Future? A Comprehensive Survey of World Models",
+          year: 2024, venue: "ACM CSUR 2025",
+          authors: "Tsinghua FIB Lab",
+          tags: ["Comprehensive","Functionality × Time × Space taxonomy"],
+          summary: "Three-axis taxonomy: (Functionality) decision-coupled vs general-purpose; (Temporal) sequential vs global-difference; (Spatial) latent-vector / token-seq / spatial-grid / decomposed rendering.",
+          links: { paper:"https://arxiv.org/abs/2411.14499", code:"https://github.com/tsinghua-fib-lab/World-Model" }
+        }},
+        { name: "A Comprehensive Survey on World Models for Embodied AI", paper: {
+          title: "A Comprehensive Survey on World Models for Embodied AI",
+          year: 2025, venue: "arXiv",
+          authors: "Li et al.",
+          tags: ["Embodied AI","Manipulation+nav+driving"],
+          summary: "Survey focused on embodied AI use of world models (manipulation, navigation, driving).",
+          links: { paper:"https://arxiv.org/abs/2510.16732" }
+        }},
+        { name: "A Survey of World Models for Autonomous Driving", paper: {
+          title: "A Survey of World Models for Autonomous Driving",
+          year: 2025, venue: "arXiv",
+          authors: "Driving WM survey authors",
+          tags: ["Driving","Comprehensive"],
+          summary: "Driving-specific survey covering GAIA, Vista, DriveDreamer family, MagicDrive, Drive-WM, Cosmos, etc.",
+          links: { paper:"https://arxiv.org/abs/2501.11260" }
+        }},
+        { name: "A Step Toward World Models: Manipulation Survey", paper: {
+          title: "A Step Toward World Models: A Survey on Robotic Manipulation",
+          year: 2025, venue: "arXiv",
+          authors: "Manipulation survey authors",
+          tags: ["Manipulation","WM-flavored"],
+          summary: "Reviews manipulation literature through a world-model lens.",
+          links: { paper:"https://arxiv.org/abs/2511.02097" }
+        }},
+        { name: "Awesome-World-Model (LMD0311)", paper: {
+          title: "Awesome-World-Model (curated GitHub list)",
+          year: 2025, venue: "GitHub",
+          authors: "LMD0311 (community)",
+          tags: ["Curated list","Papers + code"],
+          summary: "Frequently-updated curated list of world-model papers, especially driving and robotics.",
+          links: { code:"https://github.com/LMD0311/Awesome-World-Model" }
+        }},
+        { name: "Awesome-World-Models (leofan90)", paper: {
+          title: "Awesome-World-Models (leofan90)",
+          year: 2025, venue: "GitHub",
+          authors: "leofan90",
+          tags: ["Curated list","Video gen + embodied + driving"],
+          summary: "Comprehensive curated list grouping WM papers by general video gen, embodied AI, and autonomous driving.",
+          links: { code:"https://github.com/leofan90/Awesome-World-Models" }
+        }},
+        { name: "Awesome-World-Models-Manipulation", paper: {
+          title: "Awesome World Models for Manipulation",
+          year: 2025, venue: "GitHub",
+          authors: "jacob-zietek",
+          tags: ["Manipulation focus"],
+          summary: "Curated list focused on manipulation world models.",
+          links: { code:"https://github.com/jacob-zietek/awesome-world-models-manipulation" }
+        }},
+        { name: "Knightnemo Awesome-World-Models", paper: {
+          title: "Awesome-World-Models (knightnemo)",
+          year: 2025, venue: "GitHub",
+          authors: "knightnemo",
+          tags: ["Curated list","One-stop resource"],
+          summary: "Curated one-stop resource list for world-model researchers and practitioners.",
+          links: { code:"https://github.com/knightnemo/Awesome-World-Models" }
+        }},
+        { name: "World Models for VLA & Navigation Survey", paper: {
+          title: "Integrating World Models into VLA and Navigation: A Comprehensive Survey",
+          year: 2025, venue: "TechRxiv",
+          authors: "VLA-WM survey authors",
+          tags: ["Survey","VLA + Nav"],
+          summary: "Survey of how world models are being integrated into VLA pipelines and navigation agents (memory, planning, dreaming).",
+          links: { paper:"https://www.techrxiv.org/users/1002875/articles/1364568" }
+        }},
+        { name: "Video Gen as WM Survey (Architectures)", paper: {
+          title: "Video Generation Models as World Models: Efficient Paradigms, Architectures and Algorithms",
+          year: 2026, venue: "arXiv",
+          authors: "Video-as-WM survey authors",
+          tags: ["Architecture survey","Efficient paradigms"],
+          summary: "Survey focused on architectures + algorithms enabling efficient long-horizon, controllable, physically plausible video WMs.",
+          links: { paper:"https://arxiv.org/abs/2603.28489" }
+        }},
+        { name: "Adapting VLMs for Evaluating World Models", paper: {
+          title: "Adapting Vision-Language Models for Evaluating World Models",
+          year: 2025, venue: "Preprint",
+          authors: "Hendriksen et al.",
+          tags: ["VLM-as-judge","Eval methodology"],
+          summary: "Methodology for adapting VLMs into reliable judges of WM rollouts — calibration, prompt design, failure-mode probing.",
+          links: { paper:"https://mariyahendriksen.com/data/hendriksen2025adapting.pdf" }
+        }},
+      ]
+    },
+  ]
+};
+
+/* ============================================================
+   Renderer
+   ============================================================ */
+const treeEl = document.getElementById('tree');
+const detailEl = document.getElementById('detail');
+const searchEl = document.getElementById('search');
+let allLeafRows = [];
+
+function renderNode(node, depth=0) {
+  const wrap = document.createElement('div');
+  const isLeaf = !!node.paper;
+  const hasChildren = node.children && node.children.length;
+  wrap.className = 'node ' + (isLeaf ? 'leaf' : (depth === 0 ? 'branch' : 'group'));
+
+  const row = document.createElement('div');
+  row.className = 'row';
+  const caret = document.createElement('span');
+  caret.className = 'caret';
+  caret.textContent = hasChildren ? '▾' : '';
+  const label = document.createElement('span');
+  label.className = 'label';
+  label.textContent = node.name;
+  row.appendChild(caret);
+  row.appendChild(label);
+
+  if (isLeaf && node.paper.year) {
+    const pill = document.createElement('span');
+    pill.className = 'pill year';
+    pill.textContent = node.paper.year;
+    row.appendChild(pill);
+  }
+
+  wrap.appendChild(row);
+
+  let childWrap;
+  if (hasChildren) {
+    childWrap = document.createElement('div');
+    childWrap.className = 'children';
+    for (const c of node.children) childWrap.appendChild(renderNode(c, depth+1));
+    wrap.appendChild(childWrap);
+  }
+
+  row.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isLeaf) {
+      document.querySelectorAll('.row.active').forEach(r => r.classList.remove('active'));
+      row.classList.add('active');
+      showDetail(node);
+    } else if (hasChildren) {
+      const open = !childWrap.classList.contains('hidden');
+      childWrap.classList.toggle('hidden', open);
+      caret.textContent = open ? '▸' : '▾';
+    }
+  });
+
+  if (isLeaf) {
+    allLeafRows.push({ row, node, search: (
+      node.name + ' ' +
+      (node.paper.title||'') + ' ' +
+      (node.paper.authors||'') + ' ' +
+      (node.paper.venue||'') + ' ' +
+      (node.paper.summary||'') + ' ' +
+      (node.paper.tags||[]).join(' ')
+    ).toLowerCase() });
+  }
+  return wrap;
+}
+
+function showDetail(node) {
+  const p = node.paper;
+  const linkHTML = Object.entries(p.links||{}).map(([k,v]) =>
+    `<a href="${v}" target="_blank" rel="noopener">${k}</a>`).join(' &nbsp;·&nbsp; ');
+  const tagsHTML = (p.tags||[]).map(t => `<span>${t}</span>`).join('');
+  detailEl.innerHTML = `
+    <h2>${p.title || node.name}</h2>
+    <div class="meta">${p.authors ? p.authors+' &middot; ' : ''}${p.venue || ''} ${p.year ? '&middot; '+p.year : ''}</div>
+    <div class="tags">${tagsHTML}</div>
+    <div class="section"><p>${p.summary||''}</p></div>
+    ${linkHTML ? `<div class="section"><div class="kv"><div>Links</div><div>${linkHTML}</div></div></div>` : ''}
+    <footer>Tip: use the search box to filter across all 60+ papers in this taxonomy.</footer>
+  `;
+}
+
+treeEl.appendChild(renderNode(TREE, 0));
+
+/* Expand top-level branches by default */
+document.querySelectorAll('#tree > .node > .children').forEach(c => c.classList.remove('hidden'));
+
+/* Search */
+searchEl.addEventListener('input', () => {
+  const q = searchEl.value.trim().toLowerCase();
+  if (!q) {
+    document.querySelectorAll('#tree .node').forEach(n => n.style.display = '');
+    return;
+  }
+  // hide everything, then unhide matching leaf chains
+  document.querySelectorAll('#tree .node').forEach(n => n.style.display = 'none');
+  for (const {row, node, search} of allLeafRows) {
+    if (search.includes(q)) {
+      let el = row.parentElement;
+      while (el && el.id !== 'tree') {
+        if (el.classList && el.classList.contains('node')) el.style.display = '';
+        if (el.classList && el.classList.contains('children')) el.classList.remove('hidden');
+        el = el.parentElement;
+      }
+    }
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement !== searchEl) {
+    e.preventDefault(); searchEl.focus();
+  }
+});
+</script>
+</body>
+</html>
